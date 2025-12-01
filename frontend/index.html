@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Career Portal - Jobs</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; padding:20px; max-width:900px; margin:auto;}
+    .job{border:1px solid #ddd;padding:12px;margin-bottom:10px;border-radius:6px}
+    label{display:block;margin-top:8px}
+  </style>
+</head>
+<body>
+  <h1>Career Portal</h1>
+  <p><a href="apply.html">Apply to a job</a> · <a href="admin.html">Admin</a></p>
+  <h2>Open Jobs</h2>
+  <div id="jobs">Loading...</div>
+
+<script>
+async function loadJobs(){
+  const res = await fetch('http://localhost:5000/api/jobs');
+  const jobs = await res.json();
+  const cont = document.getElementById('jobs');
+  if(!jobs || jobs.length===0){ cont.innerHTML = '<p>No jobs yet.</p>'; return;}
+  cont.innerHTML = jobs.map(j=>`
+    <div class="job">
+      <h3>${j.title} — ${j.company}</h3>
+      <p>${j.location} · ${j.skillsRequired ? j.skillsRequired.join(', ') : ''}</p>
+      <p>${j.description}</p>
+      <p><a href="apply.html?jobId=${j._id}">Apply</a></p>
+    </div>
+  `).join('');
+}
+loadJobs();
+</script>
+</body>
+</html>

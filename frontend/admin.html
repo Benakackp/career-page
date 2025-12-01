@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Admin - Career Portal</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>body{font-family:Arial;padding:20px;max-width:900px;margin:auto}label{display:block;margin-top:8px}.job{border:1px solid #ddd;padding:12px;margin-bottom:10px;border-radius:6px}</style>
+</head>
+<body>
+  <h1>Admin</h1>
+  <div id="loginBox">
+    <h3>Login</h3>
+    <label>Email <input id="email" /></label>
+    <label>Password <input id="password" type="password" /></label>
+    <button id="loginBtn">Login</button>
+    <p style="color:gray">Tip: create admin via API POST /api/admin/create with {email,password} (one-time) or ask me to create sample admin for you.</p>
+  </div>
+  <div id="dashboard" style="display:none">
+    <button id="logoutBtn">Logout</button>
+    <h2>Add Job</h2>
+    <form id="jobForm">
+      <label>Title <input name="title" required /></label>
+      <label>Company <input name="company" /></label>
+      <label>Location <input name="location" /></label>
+      <label>Skills (comma separated) <input name="skillsRequired" /></label>
+      <label>Description <textarea name="description"></textarea></label>
+      <button type="submit">Add Job</button>
+    </form>
+    <h2>Jobs</h2>
+    <div id="jobs"></div>
+    <h2>Applicants (select job)</h2>
+    <select id="jobSelect"></select>
+    <div id="applicants"></div>
+  </div>
+
+<script>
+let token = null;
+document.getElementById('loginBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  const res = await fetch('http://localhost:5000/api/admin/login', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password})
+  });
+  const j = await res.json();
+  if(j.token){ token = j.token; localStorage.setItem('cp_token', token); showDashboard(); }
+  else alert(j.message || 'Login failed');
+});
+function showDashboard(){
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  loadJobsAdmin();
+}
+document.getElementById('logoutBtn').addEventListener('click', ()=>{ token=null; localStorage.removeItem('cp_token'); location.reload();});
+document.getElementById('jobForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const f = e.target;
+  const skills = f.skillsRequired.value ? f.skillsRequired.value.split(',').map(s=>s.trim()) : [];
+  const body = { title:f.title.value, company:f.company.value, location:f.location.value, description:f.description.value, skillsRequired: skills };
+  const res = await fetch('http://localhost:5000/api/jobs/add', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body: JSON.stringify(body) });
+  if(res.ok){ alert('Job added'); loadJobsAdmin(); f.reset(); } else alert('Failed');
+});
+async function loadJobsAdmin(){
+  const res = await fetch('http://localhost:5000/api/jobs');
+  const jobs = await res.json();
+  const cont = document.getElementById('jobs');
+  cont.innerHTML = jobs.map(j=>`<div class="job"><h3>${j.title} — ${j.company}</h3><p>${j.description}</p><p><button onclick="deleteJob('${j._id}')">Delete</button></p></div>`).join('');
+  const sel = document.getElementById('jobSelect');
+  sel.innerHTML = '<option value="">--select--</option>' + jobs.map(j=>`<option value="${j._id}">${j.title} — ${j.company}</option>`).join('');
+}
+async function deleteJob(id){
+  if(!confirm('Delete?')) return;
+  const res = await fetch('http://localhost:5000/api/jobs/'+id, { method:'DELETE', headers:{'Authorization':'Bearer '+token} });
+  if(res.ok) loadJobsAdmin();
+}
+document.getElementById('jobSelect').addEventListener('change', async (e)=>{
+  const id = e.target.value;
+  if(!id) return document.getElementById('applicants').innerHTML='';
+  const res = await fetch('http://localhost:5000/api/apply/'+id);
+  const apps = await res.json();
+  document.getElementById('applicants').innerHTML = apps.map(a=>`<div style="border:1px solid #ccc;padding:8px;margin:6px"><b>${a.name}</b> — ${a.email} — ${a.phone}<br/>Skills: ${a.skills} <br/>Experience: ${a.experience} <br/>Resume: ${a.resumeUrl ? '<a href="http://localhost:5000'+a.resumeUrl+'" target="_blank">Download</a>' : 'None'}</div>`).join('');
+});
+// On load, restore token if exists
+window.addEventListener('load', ()=>{
+  const t = localStorage.getItem('cp_token');
+  if(t){ token = t; showDashboard(); }
+});
+</script>
+</body>
+</html>
